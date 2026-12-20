@@ -13,6 +13,7 @@
 #include <ctime>
 #include <unistd.h>
 #include <sys/wait.h>
+#include <sys/stat.h>
 
 using namespace std;
 namespace fs = std::filesystem;
@@ -875,7 +876,84 @@ void processSynchronization() {
 }
 
 void filePermissions() {
-    showComingSoon("File Permissions Management");
+    cout << "\n========== FILE PERMISSIONS MANAGEMENT ==========\n";
+
+    string fileName;
+
+    cout << "Enter file name inside workspace: ";
+    getline(cin, fileName);
+
+    if (!isValidFileName(fileName)) {
+        cout << "Error: Invalid file name.\n";
+        return;
+    }
+
+    fs::path filePath = fs::path("workspace") / fileName;
+
+    struct stat fileInfo {};
+
+    if (stat(filePath.c_str(), &fileInfo) == -1) {
+        perror("Error reading file information");
+        return;
+    }
+
+    cout << "\nCurrent file permissions: "
+         << oct << (fileInfo.st_mode & 0777) << dec << "\n";
+
+    cout << "\nSelect permission mode:\n";
+    cout << "1. 755 (Owner: rwx, Group: r-x, Others: r-x)\n";
+    cout << "2. 644 (Owner: rw-, Group: r--, Others: r--)\n";
+    cout << "3. 700 (Owner: rwx, Group: ---, Others: ---)\n";
+
+    int choice;
+
+    cout << "Enter choice: ";
+
+    if (!(cin >> choice)) {
+        cin.clear();
+        cin.ignore(10000, '\n');
+        cout << "Error: Invalid input.\n";
+        return;
+    }
+
+    cin.ignore(10000, '\n');
+
+    mode_t permission;
+
+    switch (choice) {
+        case 1:
+            permission = 0755;
+            break;
+
+        case 2:
+            permission = 0644;
+            break;
+
+        case 3:
+            permission = 0700;
+            break;
+
+        default:
+            cout << "Error: Invalid permission choice.\n";
+            return;
+    }
+
+    if (chmod(filePath.c_str(), permission) == -1) {
+        perror("Error changing file permissions");
+        return;
+    }
+
+    cout << "\nPermissions changed successfully.\n";
+
+    if (stat(filePath.c_str(), &fileInfo) == -1) {
+        perror("Error checking updated permissions");
+        return;
+    }
+
+    cout << "Updated permissions: "
+         << oct << (fileInfo.st_mode & 0777) << dec << "\n";
+
+    cout << "=================================================\n";
 }
 
 void advancedFeatures() {
