@@ -18,6 +18,8 @@
 using namespace std;
 namespace fs = std::filesystem;
 
+void logActivity(const string& activity);
+
 // Validate filenames to prevent unsafe paths.
 bool isValidFileName(const string& name) {
     if (name.empty() || name == "." || name == "..") {
@@ -191,7 +193,9 @@ void terminateProcess() {
     // Send SIGTERM to request graceful termination.
     if (kill(pid, SIGTERM) == 0) {
         cout << "Termination signal sent successfully to PID "
-             << pid << ".\n";
+            << pid << ".\n";
+
+        logActivity("SIGTERM signal sent to PID " + to_string(pid));
     } else {
         perror("Error terminating process");
     }
@@ -226,6 +230,7 @@ void createFile() {
     file.close();
 
     cout << "File created successfully: " << filePath << "\n";
+    logActivity("File created: " + fileName);
 }
 
 // Create a new directory inside the workspace.
@@ -250,7 +255,9 @@ void createDirectory() {
 
         if (fs::create_directory(directoryPath)) {
             cout << "Directory created successfully: "
-                 << directoryPath << "\n";
+                << directoryPath << "\n";
+
+            logActivity("Directory created: " + directoryName);
         } else {
             cout << "Error: Unable to create directory.\n";
         }
@@ -331,6 +338,9 @@ void copyFile() {
         fs::copy_file(sourcePath, destinationPath);
 
         cout << "File copied successfully.\n";
+
+        logActivity("File copied: " + sourceName +
+                    " to " + destinationName);
     }
     catch (const fs::filesystem_error& error) {
         cout << "Filesystem error: " << error.what() << "\n";
@@ -372,7 +382,13 @@ void renameFile() {
         fs::rename(oldPath, newPath);
 
         cout << "File renamed successfully to: "
-             << newName << "\n";
+            << newName << "\n";
+
+        logActivity("File renamed: " + oldName +
+                    " to " + newName);
+
+        logActivity("File renamed: " + oldName +
+                    " to " + newName);
     }
     catch (const fs::filesystem_error& error) {
         cout << "Filesystem error: " << error.what() << "\n";
@@ -413,6 +429,8 @@ void deleteFile() {
 
         if (fs::remove(filePath)) {
             cout << "File deleted successfully.\n";
+
+            logActivity("File deleted: " + fileName);
         } else {
             cout << "Error: Unable to delete file.\n";
         }
@@ -651,6 +669,9 @@ void processCreation() {
     }
 
     cout << "\nAll child processes have been handled.\n";
+
+    logActivity("Process creation demonstration completed.");
+
     cout << "================================================\n";
 }
 
@@ -672,6 +693,8 @@ void processExecution() {
         cout << "Child PID: " << getpid() << "\n";
 
         cout << "\nExecuting Linux ls program using execlp()...\n";
+        cout << "Note: A successful exec() replaces the current process program.\n";
+        cout << "Therefore, statements after exec() run only if execution fails.\n";
         cout.flush();
 
         execlp("ls", "ls", "-l", "workspace", nullptr);
@@ -693,8 +716,14 @@ void processExecution() {
     }
 
     if (WIFEXITED(status)) {
-        cout << "\nChild exited with status: "
-             << WEXITSTATUS(status) << "\n";
+    int exitCode = WEXITSTATUS(status);
+
+    cout << "\nChild exited with status: "
+         << exitCode << "\n";
+
+    if (exitCode == 0) {
+        logActivity("Process execution using execlp() completed successfully.");
+        }
     } else {
         cout << "\nChild did not exit normally.\n";
     }
@@ -872,6 +901,23 @@ void processSynchronization() {
     cout << "Child exit status collected successfully.\n";
     cout << "Zombie process has been cleaned up.\n";
 
+        cout << "\n[6] PROCESS TERMINATION CONCEPTS\n";
+
+    cout << "\n1. Normal Termination:\n";
+    cout << "A process finishes its task and exits normally.\n";
+    cout << "The parent collects its exit status using wait() or waitpid().\n";
+
+    cout << "\n2. Orphan Process:\n";
+    cout << "An orphan is a child process whose parent terminates first.\n";
+    cout << "It is adopted by another system process.\n";
+
+    cout << "\n3. Zombie Process:\n";
+    cout << "A zombie is a terminated child whose exit status has not\n";
+    cout << "yet been collected by its parent.\n";
+    cout << "The parent removes it by calling wait() or waitpid().\n";
+
+    logActivity("Process termination and synchronization demonstrations completed.");
+
     cout << "\n==============================================================\n";
 }
 
@@ -896,6 +942,11 @@ void filePermissions() {
         perror("Error reading file information");
         return;
     }
+
+    if (!S_ISREG(fileInfo.st_mode)) {
+    cout << "Error: Permissions can only be changed for regular files.\n";
+    return;
+}
 
     cout << "\nCurrent file permissions: "
          << oct << (fileInfo.st_mode & 0777) << dec << "\n";
@@ -945,6 +996,12 @@ void filePermissions() {
 
     cout << "\nPermissions changed successfully.\n";
 
+    ostringstream permissionText;
+    permissionText << oct << (permission & 0777);
+
+    logActivity("Permissions changed for " + fileName +
+                " to " + permissionText.str());
+
     if (stat(filePath.c_str(), &fileInfo) == -1) {
         perror("Error checking updated permissions");
         return;
@@ -956,7 +1013,7 @@ void filePermissions() {
     cout << "=================================================\n";
 }
 
-void logActivity(const string& activity);
+
 
 void automaticBackup() {
     cout << "\n========== AUTOMATIC FILE BACKUP ==========\n";
@@ -979,7 +1036,6 @@ void automaticBackup() {
     }
 
     fs::path backupDirectory = "workspace/backups";
-    logActivity("Backup created for " + fileName);
 
     try {
         fs::create_directories(backupDirectory);
@@ -995,6 +1051,7 @@ void automaticBackup() {
 
         fs::copy_file(sourcePath, backupPath);
 
+        logActivity("Backup created for " + fileName);
         cout << "\nBackup created successfully.\n";
         cout << "Original file: " << sourcePath << "\n";
         cout << "Backup file: " << backupPath << "\n";

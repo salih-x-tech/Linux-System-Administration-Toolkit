@@ -4,3 +4,7 @@ src/main
 
 # Local editor settings
 .vscode/
+
+# Ignore runtime workspace data
+workspace/*
+!workspace/.gitkeep
