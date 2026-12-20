@@ -702,7 +702,176 @@ void processExecution() {
 }
 
 void processSynchronization() {
-    showComingSoon("Process Termination and Synchronization");
+    cout << "\n========== PROCESS TERMINATION AND SYNCHRONIZATION ==========\n";
+
+    cout << "\n[1] Demonstrating exit(0)\n";
+
+    pid_t successChild = fork();
+
+    if (successChild < 0) {
+        perror("Error creating success child");
+        return;
+    }
+
+    if (successChild == 0) {
+        cout << "Child process is exiting successfully.\n";
+        cout.flush();
+        exit(0);
+    }
+
+    int successStatus;
+
+    if (waitpid(successChild, &successStatus, 0) == -1) {
+        perror("Error waiting for success child");
+        return;
+    }
+
+    if (WIFEXITED(successStatus)) {
+        cout << "Child exited with status: "
+             << WEXITSTATUS(successStatus) << "\n";
+    }
+
+    cout << "\n[2] Demonstrating exit(1)\n";
+
+    pid_t failureChild = fork();
+
+    if (failureChild < 0) {
+        perror("Error creating failure child");
+        return;
+    }
+
+    if (failureChild == 0) {
+        cout << "Child process is exiting with failure status.\n";
+        cout.flush();
+        exit(1);
+    }
+
+    int failureStatus;
+
+    if (waitpid(failureChild, &failureStatus, 0) == -1) {
+        perror("Error waiting for failure child");
+        return;
+    }
+
+    if (WIFEXITED(failureStatus)) {
+        cout << "Child exited with status: "
+             << WEXITSTATUS(failureStatus) << "\n";
+    }
+
+        cout << "\n[3] Demonstrating wait()\n";
+
+    pid_t waitChild = fork();
+
+    if (waitChild < 0) {
+        perror("Error creating wait child");
+        return;
+    }
+
+    if (waitChild == 0) {
+        cout << "Child process is working...\n";
+        cout.flush();
+        exit(0);
+    }
+
+    int waitStatus;
+    pid_t completedChild = wait(&waitStatus);
+
+    if (completedChild == -1) {
+        perror("Error waiting for child");
+        return;
+    }
+
+    cout << "Parent detected completed child PID: "
+         << completedChild << "\n";
+
+    if (WIFEXITED(waitStatus)) {
+        cout << "Child exit status: "
+             << WEXITSTATUS(waitStatus) << "\n";
+    }
+
+        cout << "\n[4] Demonstrating Orphan Process\n";
+
+    pid_t orphanParent = fork();
+
+    if (orphanParent < 0) {
+        perror("Error creating orphan demonstration process");
+        return;
+    }
+
+    if (orphanParent == 0) {
+        // Intermediate child creates a grandchild.
+        pid_t grandchild = fork();
+
+        if (grandchild < 0) {
+            perror("Error creating grandchild");
+            _exit(1);
+        }
+
+        if (grandchild == 0) {
+            // Grandchild continues after its original parent exits.
+            sleep(2);
+
+            cout << "Orphan process PID: " << getpid() << "\n";
+            cout << "New Parent PID: " << getppid() << "\n";
+            cout.flush();
+
+            _exit(0);
+        }
+
+        cout << "Intermediate child is terminating.\n";
+        cout.flush();
+        _exit(0);
+    }
+
+    int orphanStatus;
+
+    if (waitpid(orphanParent, &orphanStatus, 0) == -1) {
+        perror("Error waiting for intermediate child");
+        return;
+    }
+
+    cout << "Intermediate child has terminated.\n";
+    cout << "Waiting briefly for orphan demonstration...\n";
+
+    sleep(3);
+
+        cout << "\n[5] Demonstrating Zombie Process\n";
+
+    pid_t zombieChild = fork();
+
+    if (zombieChild < 0) {
+        perror("Error creating zombie child");
+        return;
+    }
+
+    if (zombieChild == 0) {
+        cout << "Child process is terminating now.\n";
+        cout.flush();
+        _exit(0);
+    }
+
+    // Allow the child to terminate without collecting its status.
+    sleep(1);
+
+    cout << "Checking child process state before waitpid().\n";
+
+    string command = "ps -o pid,ppid,stat,comm -p "
+                     + to_string(zombieChild);
+
+    cout << runCommand(command);
+
+    // Collect the child's exit status and remove the zombie.
+    int zombieStatus;
+
+    if (waitpid(zombieChild, &zombieStatus, 0) == -1) {
+        perror("Error collecting zombie child");
+        return;
+    }
+
+    cout << "Child exit status collected successfully.\n";
+    cout << "Zombie process has been cleaned up.\n";
+
+    cout << "\n==============================================================\n";
 }
 
 void filePermissions() {
