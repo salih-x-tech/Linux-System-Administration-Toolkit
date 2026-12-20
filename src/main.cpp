@@ -956,8 +956,254 @@ void filePermissions() {
     cout << "=================================================\n";
 }
 
+void logActivity(const string& activity);
+
+void automaticBackup() {
+    cout << "\n========== AUTOMATIC FILE BACKUP ==========\n";
+
+    string fileName;
+
+    cout << "Enter file name inside workspace: ";
+    getline(cin, fileName);
+
+    if (!isValidFileName(fileName)) {
+        cout << "Error: Invalid file name.\n";
+        return;
+    }
+
+    fs::path sourcePath = fs::path("workspace") / fileName;
+
+    if (!fs::is_regular_file(sourcePath)) {
+        cout << "Error: File does not exist or is not a regular file.\n";
+        return;
+    }
+
+    fs::path backupDirectory = "workspace/backups";
+    logActivity("Backup created for " + fileName);
+
+    try {
+        fs::create_directories(backupDirectory);
+
+        auto timestamp = chrono::system_clock::now()
+                             .time_since_epoch()
+                             .count();
+
+        string backupName = fileName + ".backup." +
+                            to_string(timestamp);
+
+        fs::path backupPath = backupDirectory / backupName;
+
+        fs::copy_file(sourcePath, backupPath);
+
+        cout << "\nBackup created successfully.\n";
+        cout << "Original file: " << sourcePath << "\n";
+        cout << "Backup file: " << backupPath << "\n";
+    }
+    catch (const fs::filesystem_error& error) {
+        cout << "Backup error: " << error.what() << "\n";
+    }
+
+    cout << "============================================\n";
+}
+
+void logActivity(const string& activity) {
+    ofstream logFile("workspace/execution.log", ios::app);
+
+    if (!logFile.is_open()) {
+        cout << "Error: Unable to open execution log.\n";
+        return;
+    }
+
+    auto currentTime = chrono::system_clock::now();
+    time_t timeValue = chrono::system_clock::to_time_t(currentTime);
+
+    tm* localTime = localtime(&timeValue);
+
+    if (localTime == nullptr) {
+        cout << "Error: Unable to get current time.\n";
+        return;
+    }
+
+    char timeBuffer[80];
+
+    strftime(
+        timeBuffer,
+        sizeof(timeBuffer),
+        "%Y-%m-%d %H:%M:%S",
+        localTime
+    );
+
+    logFile << "[" << timeBuffer << "] "
+            << activity << "\n";
+
+    cout << "Activity recorded in execution.log.\n";
+}
+
+void integrationChallenge() {
+    cout << "\n========== INTEGRATION CHALLENGE ==========\n";
+
+    // Step 1: Create StudentRecords directory.
+    fs::path directory = "workspace/StudentRecords";
+
+    try {
+        fs::create_directories(directory);
+        cout << "StudentRecords directory created.\n";
+    }
+    catch (const fs::filesystem_error& error) {
+        cout << "Directory error: " << error.what() << "\n";
+        return;
+    }
+
+    // Step 2: Create student.txt.
+    fs::path studentFile = directory / "student.txt";
+
+    ofstream file(studentFile);
+
+    if (!file.is_open()) {
+        cout << "Error: Unable to create student.txt.\n";
+        return;
+    }
+
+    file << "Student Name: Salih\n";
+    file << "Project: Linux System Administration Toolkit\n";
+    file.close();
+
+    cout << "student.txt created successfully.\n";
+
+    // Step 3: Set file permission to 644.
+    if (chmod(studentFile.c_str(), 0644) == -1) {
+        perror("Error setting file permissions");
+        return;
+    }
+
+    cout << "File permissions set to 644.\n";
+
+    // Step 4: Create a child process.
+    pid_t childPID = fork();
+
+    if (childPID < 0) {
+        perror("Error creating child process");
+        return;
+    }
+
+    if (childPID == 0) {
+        // Step 5: Execute another Linux program.
+        cout << "\nChild process executing cat program...\n";
+        cout.flush();
+
+        execlp(
+            "cat",
+            "cat",
+            studentFile.c_str(),
+            nullptr
+        );
+
+        // Runs only if exec fails.
+        perror("Error executing cat");
+        _exit(1);
+    }
+
+    // Step 6: Parent waits for the child.
+    cout << "Parent waiting for child PID: "
+         << childPID << "\n";
+
+    int status;
+
+    if (waitpid(childPID, &status, 0) == -1) {
+        perror("Error waiting for child");
+        return;
+    }
+
+    // Step 7: Display final process status.
+    if (WIFEXITED(status)) {
+        cout << "\nChild exit status: "
+             << WEXITSTATUS(status) << "\n";
+    } else {
+        cout << "\nChild did not exit normally.\n";
+        return;
+    }
+
+    if (WEXITSTATUS(status) != 0) {
+        cout << "Backup skipped because child execution failed.\n";
+        return;
+    }
+
+    // Step 8: Back up student.txt.
+    try {
+        fs::path backupDirectory = "workspace/backups";
+        fs::create_directories(backupDirectory);
+
+        auto timestamp = chrono::system_clock::now()
+                             .time_since_epoch()
+                             .count();
+
+        fs::path backupFile = backupDirectory /
+            ("student.txt.backup." + to_string(timestamp));
+
+        fs::copy_file(studentFile, backupFile);
+
+        cout << "Student file backed up successfully.\n";
+        cout << "Backup location: " << backupFile << "\n";
+
+        logActivity("Integration Challenge completed successfully.");
+    }
+    catch (const fs::filesystem_error& error) {
+        cout << "Backup error: " << error.what() << "\n";
+    }
+
+    cout << "==========================================\n";
+}
+
 void advancedFeatures() {
-    showComingSoon("Advanced Features");
+    int choice;
+
+    do {
+        cout << "\n========== ADVANCED FEATURES ==========\n";
+        cout << "1. Automatic File Backup\n";
+        cout << "2. View Execution Log\n";
+        cout << "3. Integration Challenge\n";
+        cout << "4. Return to Main Menu\n";
+        cout << "Enter your choice: ";
+
+        if (!(cin >> choice)) {
+            cin.clear();
+            cin.ignore(10000, '\n');
+            cout << "Error: Invalid input.\n";
+            continue;
+        }
+
+        cin.ignore(10000, '\n');
+
+        switch (choice) {
+            case 1:
+                automaticBackup();
+                break;
+
+            case 2: {
+                fs::path logPath = "workspace/execution.log";
+
+                if (fs::exists(logPath)) {
+                    cout << "\n========== EXECUTION LOG ==========\n";
+                    cout << runCommand("cat workspace/execution.log");
+                } else {
+                    cout << "No execution log found yet.\n";
+                }
+                break;
+            }
+
+            case 3:
+                integrationChallenge();
+                break;
+
+            case 4:
+                cout << "Returning to Main Menu...\n";
+                break;
+
+            default:
+                cout << "Invalid choice. Select 1-4.\n";
+        }
+
+    } while (choice != 4);
 }
 
 // Display the application's main menu.
