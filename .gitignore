@@ -1,1 +1,6 @@
+# Compiled executables
 toolkit
+src/main
+
+# Local editor settings
+.vscode/

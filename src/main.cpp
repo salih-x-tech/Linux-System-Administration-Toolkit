@@ -7,8 +7,29 @@
 #include <csignal>
 #include <cerrno>
 #include <cctype>
+#include <filesystem>
+#include <fstream>
+#include <chrono>
+#include <ctime>
 
 using namespace std;
+namespace fs = std::filesystem;
+
+// Validate filenames to prevent unsafe paths.
+bool isValidFileName(const string& name) {
+    if (name.empty() || name == "." || name == "..") {
+        return false;
+    }
+
+    for (char ch : name) {
+        if (!isalnum(static_cast<unsigned char>(ch)) &&
+            ch != '.' && ch != '_' && ch != '-') {
+            return false;
+        }
+    }
+
+    return true;
+}
 
 // Execute a Linux command and capture its output.
 string runCommand(const string& command) {
@@ -172,6 +193,281 @@ void terminateProcess() {
         perror("Error terminating process");
     }
 }
+
+// Create a new file inside the workspace directory.
+void createFile() {
+    string fileName;
+
+    cout << "\nEnter file name: ";
+    getline(cin, fileName);
+
+    if (!isValidFileName(fileName)) {
+        cout << "Error: Invalid filename.\n";
+        return;
+    }
+
+    fs::path filePath = fs::path("workspace") / fileName;
+
+    if (fs::exists(filePath)) {
+        cout << "Error: File already exists.\n";
+        return;
+    }
+
+    ofstream file(filePath);
+
+    if (!file) {
+        cout << "Error: Unable to create file.\n";
+        return;
+    }
+
+    file.close();
+
+    cout << "File created successfully: " << filePath << "\n";
+}
+
+// Create a new directory inside the workspace.
+void createDirectory() {
+    string directoryName;
+
+    cout << "\nEnter directory name: ";
+    getline(cin, directoryName);
+
+    if (!isValidFileName(directoryName)) {
+        cout << "Error: Invalid directory name.\n";
+        return;
+    }
+
+    fs::path directoryPath = fs::path("workspace") / directoryName;
+
+    try {
+        if (fs::exists(directoryPath)) {
+            cout << "Error: Directory or file already exists.\n";
+            return;
+        }
+
+        if (fs::create_directory(directoryPath)) {
+            cout << "Directory created successfully: "
+                 << directoryPath << "\n";
+        } else {
+            cout << "Error: Unable to create directory.\n";
+        }
+    }
+    catch (const fs::filesystem_error& error) {
+        cout << "Filesystem error: " << error.what() << "\n";
+    }
+}
+
+// Display files and directories inside the workspace.
+void listFiles() {
+    fs::path workspacePath = "workspace";
+
+    cout << "\n========== WORKSPACE CONTENTS ==========\n";
+
+    try {
+        if (!fs::exists(workspacePath) ||
+            !fs::is_directory(workspacePath)) {
+            cout << "Error: Workspace directory not found.\n";
+            return;
+        }
+
+        bool isEmpty = true;
+
+        for (const auto& entry : fs::directory_iterator(workspacePath)) {
+            isEmpty = false;
+
+            if (entry.is_directory()) {
+                cout << "[DIR]  " << entry.path().filename().string() << "\n";
+            } else if (entry.is_regular_file()) {
+                cout << "[FILE] " << entry.path().filename().string() << "\n";
+            }
+        }
+
+        if (isEmpty) {
+            cout << "Workspace is empty.\n";
+        }
+    }
+    catch (const fs::filesystem_error& error) {
+        cout << "Filesystem error: " << error.what() << "\n";
+    }
+
+    cout << "========================================\n";
+}
+
+// Copy a file inside the workspace directory.
+void copyFile() {
+    string sourceName;
+    string destinationName;
+
+    cout << "\nEnter source filename: ";
+    getline(cin, sourceName);
+
+    cout << "Enter destination filename: ";
+    getline(cin, destinationName);
+
+    if (!isValidFileName(sourceName) ||
+        !isValidFileName(destinationName)) {
+        cout << "Error: Invalid filename.\n";
+        return;
+    }
+
+    fs::path sourcePath = fs::path("workspace") / sourceName;
+    fs::path destinationPath = fs::path("workspace") / destinationName;
+
+    try {
+        if (!fs::exists(sourcePath) ||
+            !fs::is_regular_file(sourcePath)) {
+            cout << "Error: Source file does not exist.\n";
+            return;
+        }
+
+        if (fs::exists(destinationPath)) {
+            cout << "Error: Destination already exists.\n";
+            return;
+        }
+
+        fs::copy_file(sourcePath, destinationPath);
+
+        cout << "File copied successfully.\n";
+    }
+    catch (const fs::filesystem_error& error) {
+        cout << "Filesystem error: " << error.what() << "\n";
+    }
+}
+
+// Rename a file inside the workspace directory.
+void renameFile() {
+    string oldName;
+    string newName;
+
+    cout << "\nEnter current filename: ";
+    getline(cin, oldName);
+
+    cout << "Enter new filename: ";
+    getline(cin, newName);
+
+    if (!isValidFileName(oldName) ||
+        !isValidFileName(newName)) {
+        cout << "Error: Invalid filename.\n";
+        return;
+    }
+
+    fs::path oldPath = fs::path("workspace") / oldName;
+    fs::path newPath = fs::path("workspace") / newName;
+
+    try {
+        if (!fs::exists(oldPath) ||
+            !fs::is_regular_file(oldPath)) {
+            cout << "Error: Source file does not exist.\n";
+            return;
+        }
+
+        if (fs::exists(newPath)) {
+            cout << "Error: New filename already exists.\n";
+            return;
+        }
+
+        fs::rename(oldPath, newPath);
+
+        cout << "File renamed successfully to: "
+             << newName << "\n";
+    }
+    catch (const fs::filesystem_error& error) {
+        cout << "Filesystem error: " << error.what() << "\n";
+    }
+}
+
+// Delete a file from the workspace directory.
+void deleteFile() {
+    string fileName;
+    string confirmation;
+
+    cout << "\nEnter filename to delete: ";
+    getline(cin, fileName);
+
+    if (!isValidFileName(fileName)) {
+        cout << "Error: Invalid filename.\n";
+        return;
+    }
+
+    fs::path filePath = fs::path("workspace") / fileName;
+
+    try {
+        if (!fs::exists(filePath) ||
+            !fs::is_regular_file(filePath)) {
+            cout << "Error: File does not exist.\n";
+            return;
+        }
+
+        cout << "Are you sure you want to delete "
+             << fileName << "? (yes/no): ";
+
+        getline(cin, confirmation);
+
+        if (confirmation != "yes") {
+            cout << "File deletion cancelled.\n";
+            return;
+        }
+
+        if (fs::remove(filePath)) {
+            cout << "File deleted successfully.\n";
+        } else {
+            cout << "Error: Unable to delete file.\n";
+        }
+    }
+    catch (const fs::filesystem_error& error) {
+        cout << "Filesystem error: " << error.what() << "\n";
+    }
+}
+
+// Display information about a file in the workspace.
+void showFileInfo() {
+    string fileName;
+
+    cout << "\nEnter filename: ";
+    getline(cin, fileName);
+
+    if (!isValidFileName(fileName)) {
+        cout << "Error: Invalid filename.\n";
+        return;
+    }
+
+    fs::path filePath = fs::path("workspace") / fileName;
+
+    try {
+        if (!fs::exists(filePath)) {
+            cout << "Error: File or directory not found.\n";
+            return;
+        }
+
+        cout << "\n========== FILE INFORMATION ==========\n";
+        cout << "Name: " << filePath.filename().string() << "\n";
+
+        if (fs::is_regular_file(filePath)) {
+            cout << "Type: Regular File\n";
+            cout << "Size: " << fs::file_size(filePath)
+                 << " bytes\n";
+        } else if (fs::is_directory(filePath)) {
+            cout << "Type: Directory\n";
+        }
+
+        auto modificationTime = fs::last_write_time(filePath);
+
+        auto systemTime = chrono::time_point_cast<chrono::system_clock::duration>(
+            modificationTime - fs::file_time_type::clock::now()
+            + chrono::system_clock::now()
+        );
+
+        time_t convertedTime = chrono::system_clock::to_time_t(systemTime);
+
+        cout << "Last Modified: " << ctime(&convertedTime);
+
+        cout << "======================================\n";
+    }
+    catch (const fs::filesystem_error& error) {
+        cout << "Filesystem error: " << error.what() << "\n";
+    }
+}
+
 // Process monitoring and management menu.
 void processMonitoring() {
     int choice;
@@ -222,8 +518,69 @@ void processMonitoring() {
     }
 }
 
+// File and directory management menu.
 void fileManagement() {
-    showComingSoon("File and Directory Management");
+    int choice;
+
+    while (true) {
+        cout << "\n====== FILE AND DIRECTORY MANAGEMENT ======\n";
+        cout << "1. Create File\n";
+        cout << "2. Create Directory\n";
+        cout << "3. List Files and Directories\n";
+        cout << "4. Copy File\n";
+        cout << "5. Rename File\n";
+        cout << "6. Delete File\n";
+        cout << "7. Show File Information\n";
+        cout << "8. Return to Main Menu\n";
+        cout << "===========================================\n";
+
+        cout << "Enter your choice: ";
+
+        if (!(cin >> choice)) {
+            cout << "Error: Please enter a valid number.\n";
+            cin.clear();
+            cin.ignore(10000, '\n');
+            continue;
+        }
+
+        cin.ignore(10000, '\n');
+
+        switch (choice) {
+            case 1:
+                createFile();
+                break;
+
+            case 2:
+                createDirectory();
+                break;
+
+            case 3:
+                listFiles();
+                break;
+
+            case 4:
+                copyFile();
+                break;
+
+            case 5:
+                renameFile();
+                break;
+
+            case 6:
+                deleteFile();
+                break;
+
+            case 7:
+                showFileInfo();
+                break;
+
+            case 8:
+                return;
+
+            default:
+                cout << "Invalid choice. Select 1 to 8.\n";
+        }
+    }
 }
 
 void processCreation() {
