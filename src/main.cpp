@@ -654,7 +654,51 @@ void processCreation() {
 }
 
 void processExecution() {
-    showComingSoon("Process Execution (exec)");
+    cout << "\n========== PROCESS EXECUTION WITH EXEC ==========\n";
+
+    cout << "Parent Process PID: " << getpid() << "\n";
+
+    pid_t childPID = fork();
+
+    if (childPID < 0) {
+        perror("Error creating child process");
+        return;
+    }
+
+    if (childPID == 0) {
+        // Child process
+        cout << "\nChild process created successfully.\n";
+        cout << "Child PID: " << getpid() << "\n";
+
+        cout << "\nExecuting Linux ls program using execlp()...\n";
+        cout.flush();
+
+        execlp("ls", "ls", "-l", "workspace", nullptr);
+
+        // This line runs only if execlp() fails.
+        perror("Error executing ls");
+        _exit(1);
+    }
+
+    // Parent process
+    cout << "Parent is waiting for child PID: "
+         << childPID << "\n";
+
+    int status;
+
+    if (waitpid(childPID, &status, 0) == -1) {
+        perror("Error waiting for child process");
+        return;
+    }
+
+    if (WIFEXITED(status)) {
+        cout << "\nChild exited with status: "
+             << WEXITSTATUS(status) << "\n";
+    } else {
+        cout << "\nChild did not exit normally.\n";
+    }
+
+    cout << "=================================================\n";
 }
 
 void processSynchronization() {
