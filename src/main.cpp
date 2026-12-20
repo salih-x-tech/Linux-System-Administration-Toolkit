@@ -11,6 +11,8 @@
 #include <fstream>
 #include <chrono>
 #include <ctime>
+#include <unistd.h>
+#include <sys/wait.h>
 
 using namespace std;
 namespace fs = std::filesystem;
@@ -584,7 +586,71 @@ void fileManagement() {
 }
 
 void processCreation() {
-    showComingSoon("Process Creation (fork)");
+    cout << "\n========== PROCESS CREATION WITH FORK ==========\n";
+
+    cout << "Parent Process PID: " << getpid() << "\n";
+
+    // Create exactly two child processes.
+    for (int i = 1; i <= 2; i++) {
+
+        pid_t childPID = fork();
+
+        if (childPID < 0) {
+            perror("Error creating child process");
+            break;
+        }
+
+        if (childPID == 0) {
+            // Child process
+            cout << "\nChild Process " << i << "\n";
+            cout << "Child PID: " << getpid() << "\n";
+            cout << "Parent PID: " << getppid() << "\n";
+
+            if (i == 1) {
+                cout << "Task: Calculating the sum of numbers 1 to 5.\n";
+
+                int sum = 0;
+
+                for (int number = 1; number <= 5; number++) {
+                    sum += number;
+                }
+
+                cout << "Result: " << sum << "\n";
+            } else {
+                cout << "Task: Displaying numbers from 1 to 5.\n";
+
+                for (int number = 1; number <= 5; number++) {
+                    cout << number << " ";
+                }
+
+                cout << "\n";
+            }
+
+            cout.flush();
+            _exit(0);
+        }
+
+        // Parent process
+        cout << "Created Child " << i
+             << " with PID: " << childPID << "\n";
+    }
+
+    // Parent waits for its children to finish.
+    for (int i = 1; i <= 2; i++) {
+        int status;
+        pid_t finishedPID = wait(&status);
+
+        if (finishedPID > 0) {
+            cout << "Child PID " << finishedPID
+                 << " completed.\n";
+        } else {
+            perror("Error waiting for child process");
+            break;
+        }
+    }
+
+    cout << "\nAll child processes have been handled.\n";
+    cout << "================================================\n";
 }
 
 void processExecution() {
